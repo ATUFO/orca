@@ -1,0 +1,79 @@
+name: Isolated Android test build
+on:
+  push:
+    branches: [ATUFO/mobile-disable-host-apk]
+permissions:
+  contents: read
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  EXPO_NO_TELEMETRY: '1'
+jobs:
+  apk:
+    if: github.repository == 'ATUFO/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - name: Build standalone ARM64 APK with a disposable key
+        run: |
+          node -e "let a=require('./app.json');Object.assign(a.expo,{name:'Orca Test',scheme:'orca-host-test'});a.expo.android.package='com.stably.orca.mobile.four';require('fs').writeFileSync('app.json',JSON.stringify(a))"
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          export ORCA_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/test.jks"
+          export ORCA_ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          export ORCA_ANDROID_KEY_ALIAS=test
+          export ORCA_ANDROID_KEY_PASSWORD="$ORCA_ANDROID_KEYSTORE_PASSWORD"
+          keytool -genkeypair -keystore "$ORCA_ANDROID_KEYSTORE_PATH" -storepass:env ORCA_ANDROID_KEYSTORE_PASSWORD -alias test -keyalg RSA -keysize 2048 -validity 90 -dname "CN=Orca Temporary Test"
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          cp app/build/outputs/apk/release/app-release.apk ../Orca-Test-arm64.apk
+          unzip -l ../Orca-Test-arm64.apk > "$RUNNER_TEMP/files"
+          grep assets/index.android.bundle "$RUNNER_TEMP/files"
+          buildtools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$buildtools/apksigner" verify --print-certs ../Orca-Test-arm64.apk
+          "$buildtools/aapt" dump badging ../Orca-Test-arm64.apk | grep "^package: name='com.stably.orca.mobile.four'"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Orca-Test-arm64
+          path: mobile/Orca-Test-arm64.apk
+          if-no-files-found: error
+          retention-days: 7
+  checks:
+    if: github.repository == 'ATUFO/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: cd mobile && pnpm install --frozen-lockfile
+      - run: cd mobile && pnpm test src/host-catalog/host-store.test.ts --maxWorkers=2
+      - if: always()
+        run: cd mobile && pnpm typecheck
+      - if: always()
+        run: |
+          cd mobile
+          git diff --name-only --relative HEAD~2 HEAD~1 | xargs pnpm exec oxfmt --write
+          git diff
+          git diff --exit-code
