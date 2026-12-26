@@ -29,7 +29,7 @@ import {
   type CloseEntryOptions
 } from './host-client-context-state'
 import type { ConnectionState } from './connection-state'
-import { isHostDisabled, onHostDisabling } from '../../host-catalog/host-store'
+import { isHostDisabled, onHostDisabling } from '../../host-catalog/host-availability'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import {
   RpcClientContext,

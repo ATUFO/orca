@@ -48,12 +48,8 @@ vi.mock('../transport/relay/mobile-relay-orphan-cleanup', () => ({
 }))
 
 import { dropSharedHostListLoad } from './host-list-load-sharing'
-import {
-  loadHostCatalog,
-  loadHosts,
-  setHostDisabled,
-  updateHostNameAndEndpoint
-} from './host-store'
+import { setHostDisabled } from './host-availability'
+import { loadHostCatalog, loadHosts, updateHostNameAndEndpoint } from './host-store'
 import { writeStoredHostProfiles } from './host-metadata-store'
 import {
   clearPersistedHostInstallation,
@@ -89,7 +85,7 @@ describe('host-store cold-start catalog loading', () => {
     }
     await writeStoredHostProfiles([host, { ...host, id: 'remote', publicKeyB64: 'pk2' }])
     for (const id of ['lan', 'remote']) {
-      tokenReads.set(id, { promise: Promise.resolve(id + '-token'), resolve: () => {} })
+      tokenReads.set(id, { promise: Promise.resolve(`${id}-token`), resolve: () => {} })
     }
     expect((await loadHosts()).map((item) => item.id)).toEqual(['lan', 'remote'])
     await Promise.all([

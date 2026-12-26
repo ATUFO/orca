@@ -191,7 +191,7 @@ const MobileHomeHostRow = memo(function MobileHomeHostRow(props: MobileHomeHostR
       needsYou={props.needsYou}
       seenAgo={props.seenAgo}
       onPress={press}
-      onLongPress={openActions}
+      onLongPress={item.disabled ? open : openActions}
     />
   )
   if (props.seenAgo === undefined) {

@@ -140,17 +140,14 @@ export function MobileHomeScreen() {
     [router, setHostCatalog, t]
   )
 
-  const openHostActions = useCallback(
-    (host: HostCatalogEntry) => {
-      triggerMediumImpact()
-      if (host.disabled || !host.profile) {
-        router.push({ pathname: '/host-settings', params: { id: host.id } })
-      } else {
-        setActionTarget(host.profile)
-      }
-    },
-    [router]
-  )
+  const openHostActions = useCallback((host: HostCatalogEntry) => {
+    triggerMediumImpact()
+    if (host.profile) {
+      setActionTarget(host.profile)
+    } else {
+      setConfirmRemove(host)
+    }
+  }, [])
 
   const openAutomations = useCallback(
     (hostId: string) => openMobileAutomations(hostId),
