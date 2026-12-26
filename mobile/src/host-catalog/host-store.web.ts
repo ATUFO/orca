@@ -24,6 +24,8 @@ export const savePairedHost = (_host: HostProfile): Promise<void> => Promise.res
 export const setRelayRouting = (_hostId: string, _relay: MobileRelayEndpoint): Promise<void> =>
   Promise.resolve()
 
+export const onHostDisabling = (_listener: (hostId: string) => void): (() => void) => () => {}
+
 export const setHostDisabled = (_hostId: string, _disabled: boolean): Promise<void> =>
   Promise.resolve()
 

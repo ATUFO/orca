@@ -137,11 +137,7 @@ function HostDetails({ host, retry }: { host: HostCatalogEntry; retry: () => voi
     }
     setSaving(true)
     try {
-      const write = setHostDisabled(id, !host.disabled)
-      if (!host.disabled) {
-        clients.disconnectHostClient(id)
-      }
-      await write
+      await setHostDisabled(id, !host.disabled)
       if (host.disabled) {
         clients.refreshHostClient(id)
       }

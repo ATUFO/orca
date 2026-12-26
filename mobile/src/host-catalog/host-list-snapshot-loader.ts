@@ -88,7 +88,9 @@ export async function loadHostListSnapshotData(args: {
   }
   // Overlap device-key cache warm-up with token reads instead of running a second sequential keychain wave.
   const deviceKeyWarmups = new Map(
-    storedHosts.map(({ id }) => [id, readHostDeviceKey(id).catch(() => null)])
+    storedHosts
+      .filter((host) => !host.disabled)
+      .map(({ id }) => [id, readHostDeviceKey(id).catch(() => null)] as const)
   )
   const joined = await joinHostCatalogCredentials({
     storedHosts,

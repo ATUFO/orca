@@ -39,7 +39,7 @@ export type HostProfile = {
 
 export type HostDirectEndpointOrigin = 'host' | 'manual'
 
-export type HostCredentialStatus = 'ready' | 'temporarily-unavailable' | 'missing'
+export type HostCredentialStatus = 'ready' | 'temporarily-unavailable' | 'missing' | 'not-loaded'
 
 export type HostCatalogEntry = Omit<HostProfile, 'deviceToken'> & {
   credentialStatus: HostCredentialStatus

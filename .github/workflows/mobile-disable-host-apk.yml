@@ -59,21 +59,18 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/install-node-dependencies
         with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+          cache-pnpm-store: 'false'
       - run: cd mobile && pnpm install --frozen-lockfile
       - run: cd mobile && pnpm test src/host-catalog/host-store.test.ts --maxWorkers=2
       - if: always()
-        run: cd mobile && pnpm typecheck
+        run: node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --compiler=bun --bun-threads=2 --project=mobile/tsconfig.json
       - if: always()
         run: |
           cd mobile
-          git diff --name-only --relative HEAD~2 HEAD~1 | xargs pnpm exec oxfmt --write
+          git diff --name-only --relative b4975aa1871 HEAD | xargs pnpm exec oxfmt --write
           git diff
           git diff --exit-code
