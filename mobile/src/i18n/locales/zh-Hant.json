@@ -3453,6 +3453,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "已停用",
+      "enable": "在此裝置上重新啟用",
+      "disable": "在此裝置上停用",
+      "settings": "主機設定",
       "connect": "連線",
       "disconnect": "中斷連線",
       "networkDiagnostics": "網路診斷",

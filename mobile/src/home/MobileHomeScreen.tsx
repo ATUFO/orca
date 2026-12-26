@@ -120,7 +120,9 @@ export function MobileHomeScreen() {
   const activityTab = useHomeActivityHost(useCallback(() => selectTab('activity'), [selectTab]))
   const openHost = useCallback(
     (host: HostCatalogEntry) => {
-      if (host.credentialStatus === 'missing') {
+      if (host.disabled) {
+        router.push({ pathname: '/host-settings', params: { id: host.id } })
+      } else if (host.credentialStatus === 'missing') {
         router.push('/pair-scan')
       } else if (host.credentialStatus === 'temporarily-unavailable') {
         void loadHostCatalog()
@@ -384,6 +386,7 @@ export function MobileHomeScreen() {
             onDismiss: () => setActionTarget(null),
             onReconnect: (hostId) => void forceReconnectHost?.(hostId),
             onDisconnect: disconnectHostClient,
+            onSettings: (id) => router.push({ pathname: '/host-settings', params: { id } }),
             onDiagnostics: (hostId) =>
               data.router.push({ pathname: '/connection-log', params: { hostId } }),
             onEdit: openMobileHostEdit,

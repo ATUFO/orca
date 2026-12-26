@@ -9,6 +9,7 @@ import type { HostMachine } from '../../../src/shared/execution-host/host-machin
 import { HostMachineSchema } from '../transport/hosts/host-status-reply-schema'
 
 export type HostProfile = {
+  disabled?: boolean
   id: string
   // Resolved display name; an OS-only desktop report preserves the last adopted name.
   name: string
@@ -38,7 +39,7 @@ export type HostProfile = {
 
 export type HostDirectEndpointOrigin = 'host' | 'manual'
 
-export type HostCredentialStatus = 'ready' | 'temporarily-unavailable' | 'missing'
+export type HostCredentialStatus = 'ready' | 'temporarily-unavailable' | 'missing' | 'not-loaded'
 
 export type HostCatalogEntry = Omit<HostProfile, 'deviceToken'> & {
   credentialStatus: HostCredentialStatus
@@ -48,6 +49,7 @@ export type HostCatalogEntry = Omit<HostProfile, 'deviceToken'> & {
 // Salvage unknown/empty platform values independently so persisting them cannot drop the paired host.
 // Keep outer optional() so the inferred key remains optional.
 const hostNameIdentityFields = {
+  disabled: salvagedOptional('disabled', z.boolean()).optional(),
   personalName: salvagedOptional('personalName', z.string().min(1)).optional(),
   lastKnownMachineName: salvagedOptional('lastKnownMachineName', z.string().min(1)).optional(),
   lastKnownHostPlatform: salvagedOptional(

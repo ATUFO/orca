@@ -3519,6 +3519,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "Deaktiviert",
+      "enable": "Auf diesem Gerät aktivieren",
+      "disable": "Auf diesem Gerät deaktivieren",
+      "settings": "Computereinstellungen",
       "connect": "Verbinden",
       "disconnect": "Verbindung trennen",
       "networkDiagnostics": "Netzwerkdiagnose",

@@ -3512,6 +3512,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "無効",
+      "enable": "このデバイスで有効にする",
+      "disable": "このデバイスで無効にする",
+      "settings": "コンピュータの設定",
       "connect": "接続",
       "disconnect": "切断",
       "networkDiagnostics": "ネットワーク診断",

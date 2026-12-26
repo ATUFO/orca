@@ -29,6 +29,7 @@ import {
   type CloseEntryOptions
 } from './host-client-context-state'
 import type { ConnectionState } from './connection-state'
+import { isHostDisabled, onHostDisabling } from '../../host-catalog/host-availability'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import {
   RpcClientContext,
@@ -97,6 +98,9 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
 
   const openEntry = useCallback(
     (hostId: string, allowUnowned = false): Promise<StoreEntry | null> => {
+      if (isHostDisabled(hostId)) {
+        return Promise.resolve(null)
+      }
       const retryScheduler = retrySchedulerRef.current
       if (!retryScheduler) {
         throw new Error('host retry scheduler not initialized')
@@ -201,6 +205,8 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
     [closeEntry]
   )
 
+  useEffect(() => onHostDisabling(disconnectHostClient), [disconnectHostClient])
+
   // Keep foreground sockets alive at zero references so transient navigation gaps do not flash disconnected.
   const release = useCallback((hostId: string, acquisition: HostClientAcquisition) => {
     const acquisitionCount = acquisitionsRef.current.release(hostId, acquisition)
@@ -266,6 +272,9 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
 
   const forceReconnect = useCallback(
     async (hostId: string) => {
+      if (isHostDisabled(hostId)) {
+        return
+      }
       userDisconnectedRef.current.delete(hostId)
       const entry = storeRef.current.get(hostId)
       const logical = entry?.client as Partial<StableLogicalRpcClient> | undefined

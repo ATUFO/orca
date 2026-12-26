@@ -3,13 +3,13 @@ import type {
   DeviceCredentialInstalled,
   PairingGetEndpointsResult
 } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
-import type { PairingRelay } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
-import { loadHosts, savePairedHost } from '../host-catalog/host-store'
+import { assertCommitted, pairingRelay, recoveryCredentials } from './relay-recovery-credentials'
+import { onHostDisabling } from '../host-catalog/host-availability'
+import { loadHostCatalog, savePairedHost } from '../host-catalog/host-store'
 import {
   promotePairingJournalCredential,
   readMobileRelayCredentialBundle,
-  writeMobileRelayCredentialBundle,
-  type MobileRelayCredentialBundle
+  writeMobileRelayCredentialBundle
 } from '../host-credentials/mobile-relay-credential-bundle'
 import { resolvePairingInviteThroughDirector } from './mobile-relay-invite-director'
 import type { MobileRelayPairingJournal } from './mobile-relay-pairing-journal'
@@ -40,7 +40,7 @@ type RecoveryDependencies = {
   claimJournal: typeof claimMobileRelayPairingJournalPublication
   readCredentialBundle: typeof readMobileRelayCredentialBundle
   writeCredentialBundle: typeof writeMobileRelayCredentialBundle
-  loadHosts: typeof loadHosts
+  loadHosts: typeof loadHostCatalog
   savePairedHost: typeof savePairedHost
   connectRelay: typeof connectMobileRelayForPairing
   resolveInviteDirector: typeof resolvePairingInviteThroughDirector
@@ -55,7 +55,7 @@ const defaultDependencies: RecoveryDependencies = {
   claimJournal: claimMobileRelayPairingJournalPublication,
   readCredentialBundle: readMobileRelayCredentialBundle,
   writeCredentialBundle: writeMobileRelayCredentialBundle,
-  loadHosts,
+  loadHosts: loadHostCatalog,
   savePairedHost,
   connectRelay: connectMobileRelayForPairing,
   resolveInviteDirector: resolvePairingInviteThroughDirector,
@@ -111,9 +111,31 @@ async function runRecovery(
   if (!journal) {
     return 'none'
   }
+  const controller = new AbortController()
+  const hostId = journal.metadata.host.id
+  const unsubscribe = onHostDisabling((id) => {
+    if (id === hostId) {
+      controller.abort()
+    }
+  })
+  try {
+    return await recoverJournal(journal, dependencies, controller.signal)
+  } finally {
+    unsubscribe()
+  }
+}
+
+async function recoverJournal(
+  journal: MobileRelayPairingJournal,
+  dependencies: RecoveryDependencies,
+  signal: AbortSignal
+): Promise<MobileRelayPairingRecoveryResult> {
+  const hosts = await dependencies.loadHosts().catch(() => null)
+  const existing = hosts?.find(({ id }) => id === journal.metadata.host.id)
+  if (!hosts || existing?.disabled || signal.aborted) {
+    return 'deferred'
+  }
   const bundle = await dependencies.readCredentialBundle(journal.metadata.host.id).catch(() => null)
-  const hosts = await dependencies.loadHosts().catch(() => [])
-  const existing = hosts.find(({ id }) => id === journal!.metadata.host.id)
   if (existing?.relay?.relayHostId === journal.metadata.relay.relayHostId && bundle) {
     await dependencies.clearJournal(journal.metadata.journalId)
     return 'recovered'
@@ -124,7 +146,12 @@ async function runRecovery(
   let observedCommitted = false
   let rejectedCredentials = 0
   for (const credential of credentials) {
+    if (signal.aborted) {
+      return 'deferred'
+    }
     let client: PairingCandidateClient | null = null
+    const close = () => client?.close()
+    signal.addEventListener('abort', close)
     try {
       client =
         credential.kind === 'invite'
@@ -164,7 +191,11 @@ async function runRecovery(
         rejectedCredentials++
       }
     } finally {
-      client?.close()
+      signal.removeEventListener('abort', close)
+      close()
+    }
+    if (signal.aborted) {
+      return 'deferred'
     }
   }
   // Abandon uncommitted journals only after all credentials are rejected or invite expiry plus outage grace.
@@ -178,23 +209,6 @@ async function runRecovery(
     return 'abandoned'
   }
   return 'deferred'
-}
-
-function recoveryCredentials(
-  journal: MobileRelayPairingJournal,
-  bundle: MobileRelayCredentialBundle | null,
-  now: number
-): { kind: 'resume' | 'invite'; token: string }[] {
-  const credentials: { kind: 'resume' | 'invite'; token: string }[] = [
-    { kind: 'resume', token: journal.secrets.pendingResumeToken }
-  ]
-  if (bundle?.current.token && bundle.current.token !== journal.secrets.pendingResumeToken) {
-    credentials.push({ kind: 'resume', token: bundle.current.token })
-  }
-  if (journal.metadata.relay.inviteExpiresAt > now) {
-    credentials.push({ kind: 'invite', token: journal.secrets.inviteToken })
-  }
-  return credentials
 }
 
 function createInviteClient(
@@ -298,22 +312,6 @@ async function writeCommitted(
   )
   await dependencies.savePairedHost(relayHost(reconciledJournal, relay))
   await dependencies.clearJournal(journal.metadata.journalId)
-}
-
-function pairingRelay(journal: MobileRelayPairingJournal): PairingRelay {
-  return { ...journal.metadata.relay, inviteToken: journal.secrets.inviteToken }
-}
-
-function assertCommitted(
-  endpoints: PairingGetEndpointsResult,
-  installed: DeviceCredentialInstalled
-): void {
-  if (
-    endpoints.installStatus?.state !== 'committed' ||
-    JSON.stringify(endpoints.installStatus.result) !== JSON.stringify(installed)
-  ) {
-    throw new Error('relay pairing recovery install was not authoritatively committed')
-  }
 }
 
 export function resetMobileRelayPairingRecoveryForTests(): void {

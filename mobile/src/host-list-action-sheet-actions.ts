@@ -1,4 +1,4 @@
-import { Activity, Edit3, PowerOff, RefreshCw } from 'lucide-react-native'
+import { Activity, Edit3, PowerOff, RefreshCw, Settings } from 'lucide-react-native'
 import type { ActionSheetAction } from './components/sheets/ActionSheetModal'
 import type { ConnectionState } from './transport/connection/connection-state'
 import type { HostProfile } from './host-catalog/host-profile'
@@ -11,6 +11,7 @@ export function getHostListActionSheetActions(args: {
   hasEverConnected: boolean
   onDismiss: () => void
   onReconnect: (hostId: string) => void
+  onSettings: (hostId: string) => void
   onDisconnect: (hostId: string) => void
   onDiagnostics: (hostId: string) => void
   onEdit: (hostId: string) => void
@@ -58,6 +59,13 @@ export function getHostListActionSheetActions(args: {
       args.onDismiss()
       args.onEdit(host.id)
     }, t),
+    {
+      id: 'settings',
+      label: t('hostScreen.hostListActionSheetActions.settings', 'Computer settings'),
+      icon: Settings,
+      closeBeforePress: true,
+      onPress: () => args.onSettings(host.id)
+    },
     {
       id: 'remove',
       label: t('common.remove', 'Remove'),

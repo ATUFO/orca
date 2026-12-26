@@ -3458,6 +3458,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "已禁用",
+      "enable": "在此设备上重新启用",
+      "disable": "在此设备上禁用",
+      "settings": "主机设置",
       "connect": "连接",
       "disconnect": "断开连接",
       "networkDiagnostics": "网络诊断",

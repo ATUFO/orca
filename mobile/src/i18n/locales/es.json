@@ -3605,6 +3605,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "Desactivado",
+      "enable": "Activar en este dispositivo",
+      "disable": "Desactivar en este dispositivo",
+      "settings": "Configuración del equipo",
       "connect": "Conectar",
       "disconnect": "Desconectar",
       "networkDiagnostics": "Diagnóstico de red",

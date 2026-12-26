@@ -3334,6 +3334,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "Devre dışı",
+      "enable": "Bu cihazda etkinleştir",
+      "disable": "Bu cihazda devre dışı bırak",
+      "settings": "Bilgisayar ayarları",
       "connect": "Bağlan",
       "disconnect": "Bağlantıyı kes",
       "networkDiagnostics": "Ağ tanılama",

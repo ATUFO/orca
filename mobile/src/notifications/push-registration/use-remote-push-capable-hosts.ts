@@ -27,7 +27,7 @@ export function useRemotePushCapableHosts(): RemotePushHostSupport {
     void loadHostCatalog()
       .then((hosts) => {
         if (!cancelled) {
-          setHostIds(hosts.map((host) => host.id))
+          setHostIds(hosts.filter((host) => !host.disabled).map((host) => host.id))
           setHostsLoaded(true)
         }
       })

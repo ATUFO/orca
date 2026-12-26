@@ -2,7 +2,7 @@ import type { HostCatalogEntry, HostProfile } from './host-profile'
 
 export function selectConnectableHostProfiles(catalog: readonly HostCatalogEntry[]): HostProfile[] {
   return catalog.flatMap((entry) =>
-    entry.credentialStatus === 'ready' && entry.profile ? [entry.profile] : []
+    !entry.disabled && entry.credentialStatus === 'ready' && entry.profile ? [entry.profile] : []
   )
 }
 

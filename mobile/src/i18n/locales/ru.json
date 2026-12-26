@@ -3634,6 +3634,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "Отключено",
+      "enable": "Включить на этом устройстве",
+      "disable": "Отключить на этом устройстве",
+      "settings": "Настройки компьютера",
       "connect": "Подключиться",
       "disconnect": "Отключить",
       "networkDiagnostics": "Диагностика сети",

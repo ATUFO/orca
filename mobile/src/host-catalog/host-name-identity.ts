@@ -55,6 +55,7 @@ export function mergeHostNameIdentity(
   return {
     ...rest,
     name: existing.name,
+    ...(existing.disabled ? { disabled: true } : {}),
     ...(personalName !== undefined ? { personalName } : {}),
     ...(lastKnownMachineName !== undefined ? { lastKnownMachineName } : {}),
     ...(lastKnownHostPlatform !== undefined ? { lastKnownHostPlatform } : {}),
