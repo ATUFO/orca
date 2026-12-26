@@ -90,7 +90,9 @@ export function LaunchPlaceRestore({ stored }: { stored: Promise<string | null> 
       const [raw, url, hosts] = await Promise.all([
         stored,
         Linking.getInitialURL(),
-        loadStoredHostProfiles().then((all) => withoutOtherSignIns(all ?? []))
+        loadStoredHostProfiles().then((all) =>
+          withoutOtherSignIns((all ?? []).filter((host) => !host.disabled))
+        )
       ])
       const place = launchPlaceToRestore({
         place: readLaunchPlace(raw),

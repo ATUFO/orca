@@ -3518,6 +3518,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "비활성화됨",
+      "enable": "이 기기에서 활성화",
+      "disable": "이 기기에서 비활성화",
+      "settings": "컴퓨터 설정",
       "connect": "연결",
       "disconnect": "연결 해제",
       "networkDiagnostics": "네트워크 진단",

@@ -6,7 +6,7 @@ import {
   usePreventRemove,
   useRouter
 } from 'expo-router'
-import { Activity, Edit3, Plus, PowerOff, RefreshCw, Trash2 } from 'lucide-react-native'
+import { Activity, Edit3, Plus, Power, PowerOff, RefreshCw, Trash2 } from 'lucide-react-native'
 import { useCallback, useRef, useState } from 'react'
 import { ActivityIndicator, Alert } from 'react-native'
 import { StatusDot } from '../src/components/feedback/StatusDot'
@@ -17,7 +17,7 @@ import { sortHostsByLastConnected } from '../src/host-catalog/host-catalog-selec
 import { peekSettledHostList } from '../src/host-catalog/host-list-load-sharing'
 import type { HostCatalogEntry } from '../src/host-catalog/host-profile'
 import { removeHostAndCloseClient } from '../src/host-catalog/host-removal-lifecycle'
-import { loadHostCatalog } from '../src/host-catalog/host-store'
+import { loadHostCatalog, setHostDisabled } from '../src/host-catalog/host-store'
 import { useHostDisplay } from '../src/host-descriptors/use-host-display'
 import { useOpenMobileHostEdit } from '../src/host-screen/identity/use-open-mobile-host-edit'
 import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
@@ -65,6 +65,15 @@ function useHostStatus(host: HostCatalogEntry) {
       return clients.subscribeHostState(id, update)
     }, [clients, id, read])
   )
+  if (host.disabled) {
+    const label = t('hostScreen.hostListActionSheetActions.disabled', 'Disabled')
+    return {
+      display,
+      state: 'disconnected' as const,
+      verdict: { kind: 'normal' as const, label },
+      status: label
+    }
+  }
   const verdict: ConnectionVerdict =
     host.credentialStatus === 'missing'
       ? { kind: 'auth-failed', label: t('components.hostCard.pairingInvalid', 'Pairing invalid') }
@@ -118,9 +127,34 @@ function HostDetails({ host, retry }: { host: HostCatalogEntry; retry: () => voi
   const { display, status, state, verdict } = useHostStatus(host)
   const [confirm, setConfirm] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const allowExit = usePreventRemove(removing)
+  const [saving, setSaving] = useState(false)
+  const allowExit = usePreventRemove(removing || saving)
   const { id } = host
   const disconnected = state === 'disconnected' || state === 'auth-failed'
+  async function toggleDisabled() {
+    if (saving || removing) {
+      return
+    }
+    setSaving(true)
+    try {
+      const write = setHostDisabled(id, !host.disabled)
+      if (!host.disabled) {
+        clients.disconnectHostClient(id)
+      }
+      await write
+      if (host.disabled) {
+        clients.refreshHostClient(id)
+      }
+      retry()
+    } catch {
+      if (!host.disabled) {
+        clients.refreshHostClient(id)
+      }
+      Alert.alert(t('home.screen.tryAgain', 'Please try again.'))
+    } finally {
+      setSaving(false)
+    }
+  }
   async function remove() {
     if (removing) {
       return
@@ -172,24 +206,29 @@ function HostDetails({ host, retry }: { host: HostCatalogEntry; retry: () => voi
           subtitle={status}
           subtitleIcon={<StatusDot state={state} verdict={verdict} />}
         />
-        {host.profile ? (
+        {host.profile && !host.disabled ? (
           <ListRow
             title={t('hostScreen.hostListActionSheetActions.editComputer', 'Edit computer')}
             leading={<Edit3 size={18} color={colors.textSecondary} />}
             navigates
-            disabled={removing}
+            disabled={removing || saving}
             onPress={() => edit(id)}
           />
         ) : null}
       </SettingsSection>
       <SettingsSection separatorInset={LIST_LEADING_INSET}>
-        {host.credentialStatus === 'temporarily-unavailable' ? (
-          <ListRow title={t('common.retry', 'Retry')} accent disabled={removing} onPress={retry} />
+        {host.disabled ? null : host.credentialStatus === 'temporarily-unavailable' ? (
+          <ListRow
+            title={t('common.retry', 'Retry')}
+            accent
+            disabled={removing || saving}
+            onPress={retry}
+          />
         ) : verdict.kind === 'auth-failed' ? (
           <ListRow
             title={t('components.desktopLinkPairing.repair', 'Pair again')}
             accent
-            disabled={removing}
+            disabled={removing || saving}
             onPress={() => router.push('/pair-scan')}
           />
         ) : (
@@ -201,7 +240,7 @@ function HostDetails({ host, retry }: { host: HostCatalogEntry; retry: () => voi
             }
             leading={<RefreshCw size={18} color={colors.accentBlue} />}
             accent
-            disabled={removing}
+            disabled={removing || saving}
             onPress={() => void clients.forceReconnect?.(id)}
           />
         )}
@@ -209,11 +248,21 @@ function HostDetails({ host, retry }: { host: HostCatalogEntry; retry: () => voi
           <ListRow
             title={t('hostScreen.hostListActionSheetActions.disconnect', 'Disconnect')}
             leading={<PowerOff size={18} color={colors.textSecondary} />}
-            disabled={removing}
+            disabled={removing || saving}
             onPress={() => clients.disconnectHostClient(id)}
           />
         ) : null}
-        {host.profile ? (
+        <ListRow
+          title={
+            host.disabled
+              ? t('hostScreen.hostListActionSheetActions.enable', 'Enable on this device')
+              : t('hostScreen.hostListActionSheetActions.disable', 'Disable on this device')
+          }
+          leading={<Power size={18} color={colors.textSecondary} />}
+          disabled={removing || saving}
+          onPress={() => void toggleDisabled()}
+        />
+        {host.profile && !host.disabled ? (
           <ListRow
             title={t(
               'hostScreen.hostListActionSheetActions.networkDiagnostics',
@@ -221,7 +270,7 @@ function HostDetails({ host, retry }: { host: HostCatalogEntry; retry: () => voi
             )}
             leading={<Activity size={18} color={colors.textSecondary} />}
             navigates
-            disabled={removing}
+            disabled={removing || saving}
             onPress={() => router.push({ pathname: '/connection-log', params: { hostId: id } })}
           />
         ) : null}
@@ -231,7 +280,7 @@ function HostDetails({ host, retry }: { host: HostCatalogEntry; retry: () => voi
           title={t('host.edit.removeComputer', 'Remove computer')}
           destructive
           leading={removing ? <ActivityIndicator /> : <Trash2 size={18} color={colors.statusRed} />}
-          disabled={removing}
+          disabled={removing || saving}
           onPress={() => setConfirm(true)}
         />
       </SettingsSection>

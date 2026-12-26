@@ -4,7 +4,7 @@ import type {
   PairingGetEndpointsResult
 } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import type { PairingRelay } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
-import { loadHosts, savePairedHost } from '../host-catalog/host-store'
+import { loadHostCatalog, type loadHosts, savePairedHost } from '../host-catalog/host-store'
 import {
   promotePairingJournalCredential,
   readMobileRelayCredentialBundle,
@@ -55,7 +55,7 @@ const defaultDependencies: RecoveryDependencies = {
   claimJournal: claimMobileRelayPairingJournalPublication,
   readCredentialBundle: readMobileRelayCredentialBundle,
   writeCredentialBundle: writeMobileRelayCredentialBundle,
-  loadHosts,
+  loadHosts: async () => (await loadHostCatalog()).flatMap(({ profile }) => profile ?? []),
   savePairedHost,
   connectRelay: connectMobileRelayForPairing,
   resolveInviteDirector: resolvePairingInviteThroughDirector,
@@ -114,6 +114,9 @@ async function runRecovery(
   const bundle = await dependencies.readCredentialBundle(journal.metadata.host.id).catch(() => null)
   const hosts = await dependencies.loadHosts().catch(() => [])
   const existing = hosts.find(({ id }) => id === journal!.metadata.host.id)
+  if (existing?.disabled) {
+    return 'deferred'
+  }
   if (existing?.relay?.relayHostId === journal.metadata.relay.relayHostId && bundle) {
     await dependencies.clearJournal(journal.metadata.journalId)
     return 'recovered'

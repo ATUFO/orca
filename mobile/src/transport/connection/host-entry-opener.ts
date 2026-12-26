@@ -6,7 +6,8 @@ import {
   connectionLogStore,
   recordConnectionClientSessionStart
 } from '../../diagnostics/connection/persisted-connection-log-store'
-import { loadHosts } from '../../host-catalog/host-store'
+import { peekSettledHostList } from '../../host-catalog/host-list-load-sharing'
+import { loadHostCatalog } from '../../host-catalog/host-store'
 import { openHostLogicalClient } from './host-logical-client'
 import type { HostClientOpenRegistry } from './host-client-open-registry'
 import type { HostOpenRetryScheduler } from './host-open-retry-scheduler'
@@ -87,14 +88,24 @@ export async function openHostClientEntry(
       detail: `${category}; retry ${retry.nextDelayMs}ms (failure ${retry.failureCount})`
     })
   }
-  state.notifyHostState(hostId, 'connecting')
-
   try {
-    let host = state.primedHosts.get(hostId)
+    // A mounted screen can re-prime an old profile after a settings change.
+    const primed = state.primedHosts.get(hostId)
+    let host = primed && peekSettledHostList()?.profiles.includes(primed) ? primed : null
     if (!host) {
       try {
-        const hosts = await loadHosts()
-        host = hosts.find((candidate) => candidate.id === hostId)
+        const catalog = await loadHostCatalog()
+        const entry = catalog.find((candidate) => candidate.id === hostId)
+        if (entry?.disabled) {
+          if (isCurrent()) {
+            settle()
+            state.retryScheduler.cancel(hostId)
+            state.notifyHostState(hostId, 'disconnected')
+            state.notifyAllHosts()
+          }
+          return null
+        }
+        host = entry?.profile ?? null
       } catch {
         failCurrentOpen('catalog-unavailable')
         return null
@@ -103,6 +114,9 @@ export async function openHostClientEntry(
         failCurrentOpen('host-not-found')
         return null
       }
+    }
+    if (isCurrent()) {
+      state.notifyHostState(hostId, 'connecting')
     }
     if (!isCurrent() || !isWanted()) {
       return null
@@ -154,7 +168,7 @@ export async function openHostClientEntry(
     }
     const unsubscribeState = client.onStateChange((next) => {
       const current = state.store.get(hostId)
-      if (!current) {
+      if (current?.client !== client) {
         return
       }
       if (next === 'connected') {
@@ -170,7 +184,7 @@ export async function openHostClientEntry(
     const unsubConnectionPath =
       logical.onConnectionPathChange?.(() => {
         const current = state.store.get(hostId)
-        if (current) {
+        if (current?.client === client) {
           state.notifyHostState(hostId, current.state)
         }
       }) ?? (() => {})

@@ -41,12 +41,21 @@ export type HomeHostConnectionInputs = {
 
 /** A paired desktop's connection as its Home row shows it. */
 export function classifyHomeHostConnection(
-  host: { id: string; name: string; endpoint: string },
+  host: { id: string; name: string; endpoint: string; disabled?: boolean },
   inputs: HomeHostConnectionInputs,
   t: Translate,
   nowMs?: number,
   omitAdvice = false
 ): { state: ConnectionState; verdict: ConnectionVerdict } {
+  if (host.disabled) {
+    return {
+      state: 'disconnected',
+      verdict: {
+        kind: 'normal',
+        label: t('hostScreen.hostListActionSheetActions.disabled', 'Disabled')
+      }
+    }
+  }
   const state = resolveHomeHostConnectionState(
     host.id,
     inputs.hostStates[host.id],

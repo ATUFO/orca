@@ -195,7 +195,9 @@ export default function RootLayout() {
     }
 
     async function getNavigationTarget(notification: Notifications.Notification) {
-      const hosts = await loadHostCatalog().catch(() => null)
+      const hosts = await loadHostCatalog()
+        .then((catalog) => catalog.filter((host) => !host.disabled))
+        .catch(() => null)
       const data = readNativeNotificationData(notification.request)
       // Gateway pushes identify hosts by key fingerprint; without catalog resolution, never fall back to their raw hostId.
       const routeData = pushNotificationRouteData(

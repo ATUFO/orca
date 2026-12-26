@@ -1150,6 +1150,10 @@
   },
   "hostScreen": {
     "hostListActionSheetActions": {
+      "disabled": "Disabled",
+      "enable": "Enable on this device",
+      "disable": "Disable on this device",
+      "settings": "Computer settings",
       "reconnect": "Reconnect",
       "connect": "Connect",
       "disconnect": "Disconnect",

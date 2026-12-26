@@ -4,6 +4,7 @@ import { getHostCredentialWriteRevision } from '../host-credentials/host-credent
 import { scheduleOrphanedMobileRelayCleanup } from '../transport/relay/mobile-relay-orphan-cleanup'
 import { multiGetAsyncStorage } from '../storage/async-storage-batch'
 import { seedHostInstallations } from '../host-descriptors/direct-pairing-installations'
+import { selectConnectableHostProfiles } from './host-catalog-selection'
 import { joinHostCatalogCredentials } from './host-catalog-credential-join'
 import type { HostListSnapshot } from './host-list-load-sharing'
 import {
@@ -108,5 +109,5 @@ export async function loadHostListSnapshotData(args: {
     seedHostInstallations(joined.profiles)
   }
   const catalog = await withoutOtherSignIns(joined.catalog)
-  return { catalog, profiles: catalog.flatMap(({ profile }) => profile ?? []) }
+  return { catalog, profiles: selectConnectableHostProfiles(catalog) }
 }

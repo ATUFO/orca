@@ -61,7 +61,11 @@ export function MobileHomeHostList(props: MobileHomeHostListProps) {
   const active: HostCatalogEntry[] = []
   const away: HostCatalogEntry[] = []
   for (const host of props.hosts) {
-    if (props.now - lastSeen(host) > AWAY_AFTER_MS && props.hostStates[host.id] !== 'connected') {
+    if (
+      !host.disabled &&
+      props.now - lastSeen(host) > AWAY_AFTER_MS &&
+      props.hostStates[host.id] !== 'connected'
+    ) {
       away.push(host)
     } else {
       active.push(host)
@@ -179,7 +183,7 @@ const MobileHomeHostRow = memo(function MobileHomeHostRow(props: MobileHomeHostR
   const line = (press: () => void) => (
     <MobileHomeDesktopRow
       host={item}
-      credentialStatus={item.credentialStatus}
+      credentialStatus={item.disabled ? undefined : item.credentialStatus}
       state={state}
       verdict={verdict}
       path={connection?.path ?? 'lan'}

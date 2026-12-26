@@ -120,7 +120,9 @@ export function MobileHomeScreen() {
   const activityTab = useHomeActivityHost(useCallback(() => selectTab('activity'), [selectTab]))
   const openHost = useCallback(
     (host: HostCatalogEntry) => {
-      if (host.credentialStatus === 'missing') {
+      if (host.disabled) {
+        router.push({ pathname: '/host-settings', params: { id: host.id } })
+      } else if (host.credentialStatus === 'missing') {
         router.push('/pair-scan')
       } else if (host.credentialStatus === 'temporarily-unavailable') {
         void loadHostCatalog()
@@ -138,14 +140,17 @@ export function MobileHomeScreen() {
     [router, setHostCatalog, t]
   )
 
-  const openHostActions = useCallback((host: HostCatalogEntry) => {
-    triggerMediumImpact()
-    if (host.profile) {
-      setActionTarget(host.profile)
-    } else {
-      setConfirmRemove(host)
-    }
-  }, [])
+  const openHostActions = useCallback(
+    (host: HostCatalogEntry) => {
+      triggerMediumImpact()
+      if (host.disabled || !host.profile) {
+        router.push({ pathname: '/host-settings', params: { id: host.id } })
+      } else {
+        setActionTarget(host.profile)
+      }
+    },
+    [router]
+  )
 
   const openAutomations = useCallback(
     (hostId: string) => openMobileAutomations(hostId),
@@ -384,6 +389,7 @@ export function MobileHomeScreen() {
             onDismiss: () => setActionTarget(null),
             onReconnect: (hostId) => void forceReconnectHost?.(hostId),
             onDisconnect: disconnectHostClient,
+            onSettings: (id) => router.push({ pathname: '/host-settings', params: { id } }),
             onDiagnostics: (hostId) =>
               data.router.push({ pathname: '/connection-log', params: { hostId } }),
             onEdit: openMobileHostEdit,

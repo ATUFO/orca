@@ -48,7 +48,12 @@ vi.mock('../transport/relay/mobile-relay-orphan-cleanup', () => ({
 }))
 
 import { dropSharedHostListLoad } from './host-list-load-sharing'
-import { loadHostCatalog, updateHostNameAndEndpoint } from './host-store'
+import {
+  loadHostCatalog,
+  loadHosts,
+  setHostDisabled,
+  updateHostNameAndEndpoint
+} from './host-store'
 import { writeStoredHostProfiles } from './host-metadata-store'
 import {
   clearPersistedHostInstallation,
@@ -72,6 +77,32 @@ describe('host-store cold-start catalog loading', () => {
 
   afterEach(() => {
     forgetHostInstallation('host-1')
+  })
+
+  it('keeps a disabled pairing out of cold opens across concurrent metadata writes', async () => {
+    const host = {
+      id: 'lan',
+      name: 'Desk',
+      endpoint: 'ws://10.0.0.1:6768',
+      publicKeyB64: 'pk1',
+      lastConnected: 20
+    }
+    await writeStoredHostProfiles([host, { ...host, id: 'remote', publicKeyB64: 'pk2' }])
+    for (const id of ['lan', 'remote']) {
+      tokenReads.set(id, { promise: Promise.resolve(id + '-token'), resolve: () => {} })
+    }
+    expect((await loadHosts()).map((item) => item.id)).toEqual(['lan', 'remote'])
+    await Promise.all([
+      setHostDisabled('lan', true),
+      updateHostNameAndEndpoint('lan', { personalName: 'Office' })
+    ])
+    dropSharedHostListLoad()
+    expect((await loadHosts()).map((item) => item.id)).toEqual(['remote'])
+    expect((await loadHostCatalog())[0]).toMatchObject({ disabled: true, name: 'Office' })
+    await setHostDisabled('remote', true)
+    expect(await loadHosts()).toEqual([])
+    await setHostDisabled('lan', false)
+    expect(await loadHosts()).toMatchObject([{ id: 'lan', deviceToken: 'lan-token' }])
   })
 
   it('persists lastKnownInstallationId, seeds direct pairings on load, and clears it on endpoint change or revocation', async () => {
