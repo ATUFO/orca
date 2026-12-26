@@ -98,7 +98,11 @@ describe('host-store cold-start catalog loading', () => {
     ])
     dropSharedHostListLoad()
     expect((await loadHosts()).map((item) => item.id)).toEqual(['remote'])
-    expect((await loadHostCatalog())[0]).toMatchObject({ disabled: true, name: 'Office' })
+    expect((await loadHostCatalog())[0]).toMatchObject({
+      disabled: true,
+      name: 'Office',
+      profile: null
+    })
     await setHostDisabled('remote', true)
     expect(await loadHosts()).toEqual([])
     await setHostDisabled('lan', false)

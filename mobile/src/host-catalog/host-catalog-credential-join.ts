@@ -11,6 +11,9 @@ export async function joinHostCatalogCredentials(args: {
 }): Promise<HostListSnapshot> {
   const catalog = await Promise.all(
     args.storedHosts.map(async (stored): Promise<HostCatalogEntry> => {
+      if (stored.disabled) {
+        return { ...stored, credentialStatus: 'not-loaded', profile: null }
+      }
       let token = args.tokenCache.get(stored.id)
       let credentialStatus: HostCatalogEntry['credentialStatus'] = 'ready'
       if (!token) {

@@ -29,7 +29,7 @@ import {
   type CloseEntryOptions
 } from './host-client-context-state'
 import type { ConnectionState } from './connection-state'
-import { isHostDisabled } from '../../host-catalog/host-store'
+import { isHostDisabled, onHostDisabling } from '../../host-catalog/host-store'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import {
   RpcClientContext,
@@ -204,6 +204,8 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
     },
     [closeEntry]
   )
+
+  useEffect(() => onHostDisabling(disconnectHostClient), [disconnectHostClient])
 
   // Keep foreground sockets alive at zero references so transient navigation gaps do not flash disconnected.
   const release = useCallback((hostId: string, acquisition: HostClientAcquisition) => {
