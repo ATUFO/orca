@@ -247,35 +247,6 @@ export async function savePairedHost(
   }
 }
 
-const disabling = new Set<string>()
-const disableListeners = new Set<(hostId: string) => void>()
-
-export function onHostDisabling(listener: (hostId: string) => void): () => void {
-  disableListeners.add(listener)
-  return () => disableListeners.delete(listener)
-}
-
-export function isHostDisabled(hostId: string): boolean {
-  const catalog = hostListLoads.peekSettledHostList()?.catalog
-  return disabling.has(hostId) || !!catalog?.find((host) => host.id === hostId)?.disabled
-}
-
-export async function setHostDisabled(hostId: string, disabled: boolean): Promise<void> {
-  try {
-    if (disabled) {
-      disabling.add(hostId)
-      for (const listener of disableListeners) {
-        listener(hostId)
-      }
-    }
-    await mutateStoredHosts((hosts) =>
-      hosts.map((host) => (host.id === hostId ? { ...host, disabled } : host))
-    )
-  } finally {
-    disabling.delete(hostId)
-  }
-}
-
 export async function removeHost(hostId: string): Promise<void> {
   let cleanupIntentRecorded = false
   try {
